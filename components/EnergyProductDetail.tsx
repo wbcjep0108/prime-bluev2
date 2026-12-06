@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "./Navbar";
+import AddToCart from './commerce/AddToCart';
 import Footer from "./Footer";
 import type { EnergyProduct } from "../data/energyProducts";
 import { ENERGY_MAIN_NOTES, ENERGY_IMAGE_VIEWS, getEnergyViewImage, type EnergyImageView } from "../data/energyFeatures";
@@ -253,6 +254,8 @@ export default function EnergyProductDetail({ product }: { product: EnergyProduc
                 ))}
               </div>
             </div>
+
+            <AddToCart category={product.category} slug={product.slug} />
 
             {/* Buy */}
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">

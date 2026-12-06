@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, memo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "./Navbar";
+import AddToCart from './commerce/AddToCart';
 import Footer from "./Footer";
 import type { ShakeProduct } from "../data/shakeProducts";
 import { SHAKE_MAIN_NOTES, SHAKE_IMAGE_VIEWS, getShakeViewImage, type ShakeImageView } from "../data/shakeFeatures";
@@ -252,6 +253,8 @@ export default function ShakeProductDetail({ product }: { product: ShakeProduct 
                 ))}
               </div>
             </div>
+
+            <AddToCart category={product.category} slug={product.slug} />
 
             {/* Buy */}
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">

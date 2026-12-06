@@ -3,6 +3,8 @@ import { Geist, Bebas_Neue } from 'next/font/google';
 import './globals.css';
 import SmoothScroller from '../components/SmoothScroller';
 import TransitionProvider from '../components/TransitionProvider';
+import StorePanels from '../components/commerce/StorePanels';
+import { CommerceAvailability } from '../components/commerce/useCommerce';
 import CustomCursor from '../components/CustomCursor';
 import ScrollProgressIndicator from '../components/ScrollProgressIndicator';
 
@@ -15,6 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const commerceEnabled = process.env.NODE_ENV !== 'production' || process.env.PRIME_COMMERCE_PREVIEW === '1';
   return (
     <html lang="en" className={`${geist.variable} ${bebas.variable}`}>
       <body className="font-sans antialiased text-white no-scrollbar bg-primeBlue relative">
@@ -30,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TransitionProvider>
           <CustomCursor />
           <ScrollProgressIndicator />
-          {children}
+          <CommerceAvailability enabled={commerceEnabled}>
+            <StorePanels commerceEnabled={commerceEnabled}>{children}</StorePanels>
+          </CommerceAvailability>
         </TransitionProvider>
       </body>
     </html>

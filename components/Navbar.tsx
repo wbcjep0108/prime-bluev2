@@ -1,17 +1,24 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { MagnifyingGlass, ShoppingBag, UserCircle } from '@phosphor-icons/react';
+import { useStorePanels } from './commerce/StorePanels';
+import { useCommerce, useCommerceEnabled } from './commerce/useCommerce';
 import { usePageTransition } from './TransitionProvider';
 
-const navLinks = [
+const baseLinks = [
   { label: 'Home',  href: '/' },
   { label: 'Shop',  href: '/shop' },
   { label: 'About', href: '/about' },
-  { label: 'Account', href: '/account' },
 ];
 
 export default function Navbar() {
+  const enabled = useCommerceEnabled();
+  const { cart } = useCommerce();
+  const count = cart.reduce((total, line) => total + line.quantity, 0);
+  const openPanel = useStorePanels();
   const [menuOpen, setMenuOpen]   = useState(false);
   const [theme, setTheme]         = useState<'dark' | 'light'>('dark');
   const { navigateTo }            = usePageTransition();
@@ -81,6 +88,8 @@ export default function Navbar() {
   const textColor = theme === 'light' ? '#000' : '#fff';
   const burgerBg  = theme === 'light' ? 'bg-black' : 'bg-white';
 
+  const iconButton = 'relative grid size-11 shrink-0 place-items-center hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-[-3px]';
+
   return (
     <motion.nav
       ref={navRef}
@@ -94,18 +103,19 @@ export default function Navbar() {
         style={{ color: textColor, mixBlendMode: 'difference' }}
       >
         {/* Brand */}
-        <a href="/" className="flex items-center" style={{ color: 'inherit' }}>
+        <Link href="/" className="flex items-center" style={{ color: 'inherit' }}>
           <span
             className="text-lg font-sans font-medium tracking-[0.25em] uppercase leading-none transition-colors duration-500"
             style={{ color: 'inherit' }}
           >
             PRIME
           </span>
-        </a>
+        </Link>
 
+        <div className="flex items-center gap-1 md:gap-6">
         {/* Desktop Links */}
         <ul className="hidden md:flex items-center gap-8">
-          {navLinks.map((link) => (
+          {baseLinks.map((link) => (
             <li key={link.label}>
               <button
                 onClick={() => navigateTo(link.href)}
@@ -118,27 +128,50 @@ export default function Navbar() {
           ))}
         </ul>
 
+        <div className="flex items-center">
+          <button type="button" className={iconButton} aria-label="Search products" title="Search products" aria-haspopup="dialog" onClick={() => { setMenuOpen(false); openPanel('search'); }}>
+            <MagnifyingGlass size={22} aria-hidden="true" />
+          </button>
+          <Link href="/account" className={iconButton} aria-label="Account" title="Account" onClick={event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            setMenuOpen(false);
+            navigateTo('/account');
+          }}>
+            <UserCircle size={22} aria-hidden="true" />
+          </Link>
+          {enabled && <button type="button" className={iconButton} aria-label={'Cart' + (count ? ' (' + count + (count === 1 ? ' item)' : ' items)') : '')} title="Cart" aria-haspopup="dialog" onClick={() => { setMenuOpen(false); openPanel('cart'); }}>
+            <ShoppingBag size={22} aria-hidden="true" />
+            {count > 0 && <span aria-hidden="true" className="absolute right-0 top-0 grid min-w-4 place-items-center rounded-full bg-white px-1 text-[10px] font-bold text-black">{count}</span>}
+          </button>}
+        </div>
+
         {/* Mobile hamburger */}
         <button
           onClick={() => setMenuOpen(!menuOpen)}
           aria-label="Toggle menu"
+          aria-expanded={menuOpen}
+          aria-controls="storefront-menu"
           className="md:hidden flex flex-col gap-1.5 p-1"
         >
           <span className={`block w-6 h-0.5 ${burgerBg} transition-all duration-500 origin-center ${menuOpen ? 'rotate-45 translate-y-2' : ''}`} />
           <span className={`block w-6 h-0.5 ${burgerBg} transition-all duration-500 ${menuOpen ? 'opacity-0' : ''}`} />
           <span className={`block w-6 h-0.5 ${burgerBg} transition-all duration-500 origin-center ${menuOpen ? '-rotate-45 -translate-y-2' : ''}`} />
         </button>
+        </div>
       </div>
 
       {/* Mobile Dropdown — glassmorphism style with centered text */}
       <motion.div
+        id="storefront-menu"
+        inert={!menuOpen}
         initial={false}
         animate={{ height: menuOpen ? 'auto' : 0, opacity: menuOpen ? 1 : 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="md:hidden overflow-hidden bg-black/30 backdrop-blur-lg border-t border-b border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)]"
+        className={'prime-mobile-glass mx-3 overflow-hidden rounded-2xl md:hidden ' + (menuOpen ? 'border border-white/15' : 'border-0')}
       >
         <ul className="flex flex-col px-8 py-6 gap-6">
-          {navLinks.map((link) => (
+          {baseLinks.map((link) => (
             <li key={link.label} className="w-full flex justify-center">
               <button
                 onClick={() => { setMenuOpen(false); navigateTo(link.href); }}
