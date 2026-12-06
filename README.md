@@ -1,8 +1,8 @@
 # Prime Blue
 
-Prime Blue is a scroll-driven marketing and product-catalog website for the Prime beverage lineup (Hydration, Energy and Shake). The frontend is a Next.js app with heavy motion and WebGL work. A standalone Express + MongoDB backend lives in `server/` and provides accounts and sign-in.
+Prime Blue is a scroll-driven marketing and product-catalog website for the Prime beverage lineup (Hydration, Energy and Shake). The Next.js storefront lives in `frontend/`. The Express API in `server/` handles accounts and sign-in with MongoDB. Database setup and collection notes are in `database/`.
 
-> **Status:** accounts work end to end. Visitors can register and log in with email and password or with Google, view their account, and log out. The product catalog still renders from static files in `data/`. There are no product endpoints yet.
+> **Status:** the live API supports account and sign-in flows. The storefront catalog uses static fixtures, and development includes a local commerce preview for cart, checkout, customer account, and admin operations.
 
 ## Technology stack
 
@@ -22,40 +22,19 @@ Prime Blue is a scroll-driven marketing and product-catalog website for the Prim
 
 ## Architecture
 
-```
+```text
 prime-blue/
-├─ app/                                  Next.js routes
-│  ├─ login/ register/ account/          Auth pages (server page + client component)
-│  └─ about/ shop/ page.tsx              Existing site
-├─ components/
-│  ├─ auth/                              Forms, fields, GoogleButton, AuthShell, TransitionLink
-│  └─ account/                           AccountView
-├─ lib/
-│  ├─ api/config.ts                      API base URL and Google client ID
-│  └─ auth/                              types, validation, api (the only code that calls fetch)
-├─ data/ public/                         Static product data and assets
-├─ server/                               Standalone Express backend
-│  ├─ src/
-│  │  ├─ index.ts                        Entry point: env, DB connect, index build, listen, shutdown
-│  │  ├─ app.ts                          Express app: Helmet, CORS, JSON, cookies, routes, errors
-│  │  ├─ config/                         env.ts (validation), database.ts (Mongoose)
-│  │  ├─ routes/                         /api/v1 routing (health, auth)
-│  │  ├─ controllers/                    Request handlers (health, auth)
-│  │  ├─ middleware/                     requireAuth, centralised error handling
-│  │  ├─ models/                         User
-│  │  ├─ validators/                     Server-side input rules
-│  │  └─ utils/                          session (JWT and cookie), google (ID token check)
-│  └─ package.json                       Separate dependencies and scripts
-└─ package.json                          Frontend dependencies plus helper scripts
+├── frontend/   Next.js routes, UI, catalog data, assets, and tests
+├── server/     Express API, authentication, and Mongoose models
+├── database/   MongoDB setup and collection documentation
+├── docs/       Commerce requirements and integration notes
+└── package.json    Commands for running both apps from the repository root
 ```
 
-- **Frontend:** the existing Next.js application. React comes from Next.js, so there is no separate React app.
-- **Backend:** Express runs as its own process inside `server/`, with its own `package.json`, `tsconfig.json` and `node_modules`. The root TypeScript and ESLint configs exclude `server/`.
-- **Database:** MongoDB connectivity is handled through Mongoose in `server/src/config/database.ts`. At startup the server builds the `User` indexes before it accepts requests.
-- **Static export:** the frontend stays configured with `output: 'export'` in `next.config.mjs`, so it builds to static files in `out/`. Because of this, Next.js route handlers, server actions and `rewrites()` are not available. All API access goes to the Express server over HTTP from the browser, through `lib/auth/api.ts`.
-- **API:** all backend routes are served under the `/api/v1` prefix. CORS allows exactly one origin, `CLIENT_URL`, with credentials.
-
-> Next.js loads `next.config.mjs` before `next.config.ts`, so `next.config.mjs` is the active config. This version of Next.js has breaking changes from older releases, so read the guides in `node_modules/next/dist/docs/` before changing Next.js code.
+- **Frontend** uses the Next.js App Router. Its static export is written to `frontend/out/`. Requests from the browser go to the Express API through `frontend/lib/auth/api.ts`.
+- **Backend** runs separately on port 4000 by default. It serves `/api/v1` and accepts credentialed browser requests from the configured `CLIENT_URL`.
+- **Database** runs as a separate MongoDB service. The API manages its connection and the `User` model. See [database setup](database/README.md).
+- **Hosting** builds the frontend from `frontend/` and the backend from `server/`. Set the frontend service root to `frontend/` if the hosting integration currently points to the repository root. The frontend export uses `frontend/next.config.mjs`.
 
 ## Authentication
 
@@ -63,9 +42,9 @@ prime-blue/
 
 | Route | Purpose |
 |---|---|
-| `/login` | Log in with email and password, or with Google. On success it goes to `/`. |
-| `/register` | Create an account with email and password, or with Google. On success it shows a message and a link to `/login`. It does not log the person in. |
-| `/account` | Shows the logged-in person's name and email with a Log out button, or "You are not logged in" with links to log in or register. The navbar has an Account link. |
+| `/login` | Log in with email and password, or with Google. On success it opens Account. |
+| `/register` | Create an account with email and password, or with Google. On success it starts a session and opens Account. |
+| `/account` | In the standard build, opens the signed-in account or routes guests to Log in. In development, it opens the commerce sample workspace. |
 
 ### API
 
@@ -73,7 +52,7 @@ All endpoints are under `/api/v1/auth`. Successful user responses are always `{ 
 
 | Method and path | Auth | Success | Notes |
 |---|---|---|---|
-| `POST /auth/register` | no | 201 | Body `{ name, email, password }`. Duplicate email returns 409. No cookie is set. |
+| `POST /auth/register` | no | 201 | Body `{ name, email, password }`. Duplicate email returns 409. Success sets the session cookie. |
 | `POST /auth/login` | no | 200 | Body `{ email, password }`. Sets the session cookie. Wrong email, wrong password and a Google-only account all return the same 401 `Invalid email or password`. It never creates an account. |
 | `POST /auth/google` | no | 200 or 201 | Body `{ credential, mode }`, where `mode` is `login` or `register`. See below. |
 | `POST /auth/logout` | cookie | 200 | Clears the session cookie. |
@@ -90,9 +69,9 @@ The browser loads Google Identity Services, shows Google's own button, and recei
 | `mode` | Behaviour |
 |---|---|
 | `login` | Finds the user by Google ID, then by email. No match returns 404 `No account found. Please register first.` An existing email/password account is linked to the Google ID on its first Google login. Success sets the session cookie. |
-| `register` | An existing user returns 409 `An account with this email already exists. Please log in.` Otherwise it creates the user from the token's name and email, with no password. It does not set a cookie. |
+| `register` | An existing user returns 409 `An account with this email already exists. Please log in.` Otherwise it creates the user from the token's name and email, with no password. Success sets the session cookie. |
 
-If `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is not set, the Google button and its "or" divider are not rendered at all.
+If `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is not set, the Google option is visible but disabled, and the email form remains available.
 
 ## Prerequisites
 
@@ -105,19 +84,17 @@ If `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is not set, the Google button and its "or" div
 
 ## Installation
 
-Run both installs. The backend has its own dependencies, and `npm install` at the root does not install them.
+Install both apps from the repository root:
 
 ```bash
-# Install frontend dependencies
-npm install
-
-# Install backend dependencies
-npm run server:install
+npm run setup
 ```
+
+The frontend and backend each have their own dependency lockfile. The root package provides project commands.
 
 ## Environment configuration
 
-Both env files are ignored by Git and must never be committed. There is no `.env.example` template, so create the files by hand using the tables below.
+Copy `frontend/.env.example` to `frontend/.env.local` and `server/.env.example` to `server/.env` as needed. The example files list the required settings. Fill in private values only in your local environment or hosting settings.
 
 ### Backend: `server/.env`
 
@@ -135,11 +112,11 @@ Generate a `JWT_SECRET` with:
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
-### Frontend: `.env.local` (in the project root)
+### Frontend environment in `frontend/.env.local`
 
 | Variable | Default | Description |
 |---|---|---|
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | none | The same Google client ID as the backend. When missing, the Google button is hidden. |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | none | The same Google client ID as the backend. When missing, the Google button is disabled. |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:4000/api/v1` | Base URL of the API. |
 
 `NEXT_PUBLIC_` values are written into the JavaScript at build time. With the static export, changing them requires a rebuild. The Google client ID is public by design.
@@ -157,7 +134,7 @@ Never put real credentials in code, documentation or commits.
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create an OAuth client ID of type **Web application**.
 2. Under Authorized JavaScript origins, add every address you open the site at, for example `http://localhost:3000`. No redirect URI is needed.
-3. Put the client ID in `GOOGLE_CLIENT_ID` (`server/.env`) and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (`.env.local`). Do not use the client secret anywhere.
+3. Put the client ID in `GOOGLE_CLIENT_ID` (`server/.env`) and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (`frontend/.env.local`). Do not use the client secret anywhere.
 4. Restart the dev servers after changing env files.
 
 ## Development commands
@@ -199,7 +176,7 @@ If `MONGODB_URI` is set but the connection fails at startup, the server logs the
 The frontend tests use Vitest and run without a database, a network or a Google account. The API and Google script are mocked.
 
 ```bash
-npx vitest --run
+npm test
 ```
 
 They cover validation, the API client, both forms, the Google button, and the account page. There is no test suite for `server/` yet.
@@ -207,7 +184,7 @@ They cover validation, the API client, both forms, the Google button, and the ac
 ## Production build commands
 
 ```bash
-# Frontend: static export, output in out/
+# Frontend static export in frontend/out/
 npm run build
 
 # Backend: compile TypeScript to server/dist
@@ -219,7 +196,7 @@ npm run server:start
 
 The backend scripts can also be run from inside `server/` as `npm run dev`, `npm run build` and `npm start`.
 
-Other scripts: `npm run lint` runs ESLint on the frontend. It currently reports problems in files that predate the auth work (the `.agents/` scripts, the root helper scripts and some existing components). The auth files themselves lint clean.
+Use `npm run lint` for the frontend lint check and `npm run typecheck` for TypeScript. Some older storefront files have existing lint issues.
 
 ## Troubleshooting
 
@@ -229,7 +206,7 @@ Other scripts: `npm run lint` runs ESLint on the frontend. It currently reports 
 | API exits with `[env] JWT_SECRET is required` or `GOOGLE_CLIENT_ID is required` | Add the variable to `server/.env`. |
 | API exits with `failed to connect` and an SSL alert | Atlas is rejecting the connection. Add your current IP under Network Access. |
 | `/health` returns 503 `degraded` | MongoDB is not configured, not connected yet, or briefly disconnected. |
-| No Google button on the forms | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is missing from `.env.local`, or the dev server was not restarted after adding it. |
+| The Google button is disabled | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is missing from `frontend/.env.local`, or the dev server was not restarted after adding it. |
 | Google button shows but sign-in is blocked | The address you opened is not listed under Authorized JavaScript origins for the client ID. |
 
 ## Known limitations
@@ -237,23 +214,13 @@ Other scripts: `npm run lint` runs ESLint on the frontend. It currently reports 
 - **No rate limiting.** Login, register and Google endpoints can be hit repeatedly. Add a limiter before a public launch.
 - **Logout is stateless.** It clears the cookie, but a copied token stays valid until it expires (7 days).
 - **Production hosting.** The cookie is `SameSite=Lax`, so the site and the API need to be on the same site (for example `www.example.com` and `api.example.com`) for the browser to send it. Different registrable domains need a different cookie setup.
-- **No password reset or email verification.** The login page shows "Forgot password? Coming soon."
+- **No password reset or email verification.**
 - **Account linking trusts Google's verified email.** An existing email/password account is linked on the first Google login with the same email.
 
 ## Git collaboration workflow
 
-1. Update `main`: `git checkout main` then `git pull`.
-2. Create a branch for your work, such as `feature/short-description` or `fix/short-description`. Do not commit directly to `main`.
-3. Make small, focused commits with clear messages.
-4. Before pushing, run `npm run build` and `npx vitest --run`, and `npm run server:build` if you touched `server/`.
-5. Push your branch with `git push -u origin <branch>` and open a pull request into `main`.
-6. Get the pull request reviewed before merging.
-
-Rules:
-- Never commit `.env` or `.env.local` files, credentials or secrets.
-- Keep frontend and backend changes separate where possible. Only `lib/auth/api.ts` should call the auth API from the frontend.
-- Line endings are normalised by `.gitattributes`, so no per-machine Git settings are needed.
+Start feature branches from `dev`, review and merge them into `dev`, then open a release pull request from `dev` to `main`. See the [team workflow](CONTRIBUTING.md) for the commands, review steps, and branch cleanup.
 
 ## Project assets
 
-Images are served from `public/images/`. Cloudinary helpers live in the root (`upload-to-cloudinary.cjs`) and need `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` in the root `.env.local` (also Git-ignored). They are not needed to run the site locally.
+Images are served from `frontend/public/images/`. Run Cloudinary and image maintenance scripts from inside `frontend/`. They use `frontend/.env.local` for the cloud name, API key, and API secret.

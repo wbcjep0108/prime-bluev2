@@ -1,49 +1,18 @@
 {
-  "name": "temp2",
+  "name": "prime-blue",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
+    "setup": "npm --prefix frontend ci && npm --prefix server ci",
+    "dev": "npm --prefix frontend run dev --",
+    "dev:all": "npm --prefix frontend run dev:all",
+    "build": "npm --prefix frontend run build --",
+    "test": "npm --prefix frontend run test --",
+    "lint": "npm --prefix frontend run lint --",
+    "typecheck": "npm --prefix frontend run typecheck --",
     "server:install": "npm --prefix server install",
     "server:dev": "npm --prefix server run dev",
     "server:build": "npm --prefix server run build",
-    "server:start": "npm --prefix server start",
-    "dev:all": "concurrently -n web,api -c cyan,green \"npm run dev\" \"npm run server:dev\""
-  },
-  "dependencies": {
-    "@gsap/react": "^2.1.2",
-    "@phosphor-icons/react": "^2.1.10",
-    "clsx": "^2.1.1",
-    "framer-motion": "^12.38.0",
-    "gsap": "^3.15.0",
-    "lenis": "^1.3.23",
-    "next": "16.2.6",
-    "next-cloudinary": "^6.17.5",
-    "ogl": "^1.0.11",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "sharp": "^0.34.5",
-    "tailwind-merge": "^3.6.0"
-  },
-  "devDependencies": {
-    "@tailwindcss/postcss": "^4",
-    "@testing-library/dom": "^10.4.2",
-    "@testing-library/react": "^16.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "cloudinary": "^2.10.0",
-    "concurrently": "10.0.7",
-    "dotenv": "^17.4.2",
-    "eslint": "^9",
-    "eslint-config-next": "16.2.6",
-    "jsdom": "^31.0.1",
-    "tailwindcss": "^4",
-    "typescript": "^5",
-    "vitest": "^3.2.7"
+    "server:start": "npm --prefix server start"
   }
 }
