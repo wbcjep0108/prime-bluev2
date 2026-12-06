@@ -31,7 +31,10 @@ describe('GoogleButton during server rendering', () => {
     }
   });
 
-  it('renders nothing without a client id', () => {
-    expect(renderToString(<GoogleButton clientId="" onCredential={() => {}} />)).toBe('');
+  it('renders an unavailable option without a client id', () => {
+    const html = renderToString(<GoogleButton clientId="" onCredential={() => {}} />);
+    expect(html).toContain('disabled');
+    expect(html).toContain('Google is currently unavailable.');
+    expect(html).not.toContain('data-google-overlay');
   });
 });

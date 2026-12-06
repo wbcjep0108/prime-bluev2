@@ -76,13 +76,6 @@ describe('LoginForm', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('shows forgot password as inert text, not a link or button', () => {
-    render(<LoginForm onSubmit={vi.fn()} />);
-    expect(screen.getByText('Coming soon')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /forgot/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /forgot/i })).toBeNull();
-  });
-
   it('blocks an empty submit, shows required errors and focuses the first invalid field', () => {
     const onSubmit = vi.fn();
     render(<LoginForm onSubmit={onSubmit} />);
@@ -221,7 +214,7 @@ describe('LoginForm', () => {
     expect(navigateTo).not.toHaveBeenCalled();
   });
 
-  it('redirects to / through the page transition on success and stays in the loading state', async () => {
+  it('redirects to /account through the page transition on success and stays in the loading state', async () => {
     const onSubmit = vi.fn().mockResolvedValue({
       ok: true,
       user: { id: '1', name: 'Jo Doe', email: 'user@example.com' },
@@ -231,7 +224,7 @@ describe('LoginForm', () => {
     fill('user@example.com', 'secret');
     fireEvent.click(submitButton());
 
-    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('/account'));
     expect(navigateTo).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alert')).toBeNull();
 
@@ -283,7 +276,7 @@ describe('LoginForm', () => {
       expect(googleButton().getAttribute('data-text')).toBe('signin_with');
     });
 
-    it('sends the credential to onGoogle and redirects to / on success', async () => {
+    it('sends the credential to onGoogle and redirects to /account on success', async () => {
       const onGoogle = vi.fn().mockResolvedValue({
         ok: true,
         user: { id: '1', name: 'Jo Doe', email: 'jo@example.com' },
@@ -292,7 +285,7 @@ describe('LoginForm', () => {
 
       fireEvent.click(googleButton());
 
-      await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('/'));
+      await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('/account'));
       expect(onGoogle).toHaveBeenCalledWith('google-token');
       expect(screen.queryByRole('alert')).toBeNull();
     });
@@ -368,15 +361,13 @@ describe('LoginForm', () => {
     });
   });
 
-  it('stacks the footer: "New to Prime?" on its own line above the "Create an account" link', () => {
+  it('puts the alternate account action after its prompt', () => {
     render(<LoginForm onSubmit={vi.fn()} />);
 
     const prompt = screen.getByText('New to Prime?');
     const link = screen.getByRole('link', { name: 'Create an account' });
 
     expect(prompt.parentElement).toBe(link.parentElement);
-    expect(link.parentElement?.className).toContain('flex-col');
-    expect(link.parentElement?.className).toContain('items-center');
     expect(prompt.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -391,12 +382,12 @@ describe('LoginForm', () => {
     ).map((el) => el.id || el.getAttribute('aria-label') || el.textContent);
 
     expect(order).toEqual([
+      'Create an account',
+      'Mock Google',
       'login-email',
       'login-password',
       'Show password',
       'Log in',
-      'Mock Google',
-      'Create an account',
     ]);
     expect(submitButton().type).toBe('submit');
   });

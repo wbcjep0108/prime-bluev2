@@ -246,27 +246,15 @@ describe('RegisterForm', () => {
     expect(alert.textContent).toBe('Something went wrong. Please try again.');
   });
 
-  it('renders the success area and a link to /login only when the handler returns ok: true', async () => {
-    const onSubmit = vi.fn().mockResolvedValue({ ok: true, message: 'Welcome aboard.' });
+  it('opens the account and keeps the form busy after successful registration', async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ ok: true });
     render(<RegisterForm onSubmit={onSubmit} />);
-
-    expect(screen.queryByRole('status')).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Continue to log in' })).toBeNull();
 
     fillAll();
     fireEvent.click(submitButton());
 
-    const status = await screen.findByRole('status');
-    expect(status.textContent).toBe('Welcome aboard.');
-    expect(screen.queryByRole('alert')).toBeNull();
-
-    const link = screen.getByRole('link', { name: 'Continue to log in' });
-    expect(link.getAttribute('href')).toBe('/login');
-    fireEvent.click(link);
-    expect(navigateTo).toHaveBeenCalledWith('/login');
-
-    // The form is replaced, so it cannot be submitted again.
-    expect(document.querySelector('form')).toBeNull();
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('/account'));
+    expect((screen.getByRole('button', { name: 'Creating account...' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('uses the api submitRegister by default and shows its failure message', async () => {
@@ -303,28 +291,14 @@ describe('RegisterForm', () => {
       expect(googleButton()!.getAttribute('data-text')).toBe('signup_with');
     });
 
-    it('shows the success message and a link to /login when Google registration succeeds', async () => {
-      const onGoogle = vi.fn().mockResolvedValue({
-        ok: true,
-        user: { id: '1', name: 'Jo Doe', email: 'jo@example.com' },
-        message: 'Your account has been created. You can now log in.',
-      });
+    it('opens the account after successful Google registration', async () => {
+      const onGoogle = vi.fn().mockResolvedValue({ ok: true });
       render(<RegisterForm onSubmit={vi.fn()} onGoogle={onGoogle} />);
 
       fireEvent.click(googleButton()!);
 
-      const status = await screen.findByRole('status');
-      expect(status.textContent).toBe('Your account has been created. You can now log in.');
+      await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('/account'));
       expect(onGoogle).toHaveBeenCalledWith('google-token');
-
-      const link = screen.getByRole('link', { name: 'Continue to log in' });
-      expect(link.getAttribute('href')).toBe('/login');
-
-      // No automatic login or redirect: registration does not start a session.
-      expect(navigateTo).not.toHaveBeenCalled();
-      // The form and the Google button are replaced, so nothing can be submitted twice.
-      expect(document.querySelector('form')).toBeNull();
-      expect(googleButton()).toBeNull();
     });
 
     it('shows the server message when the email already has an account', async () => {
@@ -398,14 +372,13 @@ describe('RegisterForm', () => {
     });
   });
 
-  it('stacks the footer: "Already have an account?" on its own line above the "Log in" link', () => {
+  it('puts the alternate account action after its prompt', () => {
     render(<RegisterForm onSubmit={vi.fn()} />);
 
     const prompt = screen.getByText('Already have an account?');
     const link = screen.getByRole('link', { name: 'Log in' });
 
     expect(prompt.parentElement).toBe(link.parentElement);
-    expect(link.parentElement?.className).toContain('flex-col');
     expect(prompt.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -417,6 +390,8 @@ describe('RegisterForm', () => {
     ).map((el) => el.id || el.getAttribute('aria-label') || el.textContent);
 
     expect(order).toEqual([
+      'Log in',
+      'Mock Google',
       'register-name',
       'register-email',
       'register-password',
@@ -424,8 +399,6 @@ describe('RegisterForm', () => {
       'register-confirm-password',
       'Show confirm password',
       'Create account',
-      'Mock Google',
-      'Log in',
     ]);
   });
 });

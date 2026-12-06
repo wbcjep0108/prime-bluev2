@@ -73,7 +73,7 @@ All endpoints are under `/api/v1/auth`. Successful user responses are always `{ 
 
 | Method and path | Auth | Success | Notes |
 |---|---|---|---|
-| `POST /auth/register` | no | 201 | Body `{ name, email, password }`. Duplicate email returns 409. No cookie is set. |
+| `POST /auth/register` | no | 201 | Body `{ name, email, password }`. Duplicate email returns 409. Success sets the session cookie. |
 | `POST /auth/login` | no | 200 | Body `{ email, password }`. Sets the session cookie. Wrong email, wrong password and a Google-only account all return the same 401 `Invalid email or password`. It never creates an account. |
 | `POST /auth/google` | no | 200 or 201 | Body `{ credential, mode }`, where `mode` is `login` or `register`. See below. |
 | `POST /auth/logout` | cookie | 200 | Clears the session cookie. |
@@ -90,9 +90,9 @@ The browser loads Google Identity Services, shows Google's own button, and recei
 | `mode` | Behaviour |
 |---|---|
 | `login` | Finds the user by Google ID, then by email. No match returns 404 `No account found. Please register first.` An existing email/password account is linked to the Google ID on its first Google login. Success sets the session cookie. |
-| `register` | An existing user returns 409 `An account with this email already exists. Please log in.` Otherwise it creates the user from the token's name and email, with no password. It does not set a cookie. |
+| `register` | An existing user returns 409 `An account with this email already exists. Please log in.` Otherwise it creates the user from the token's name and email, with no password. Success sets the session cookie. |
 
-If `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is not set, the Google button and its "or" divider are not rendered at all.
+If `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is not set, the Google option is visible but disabled, and the email form remains available.
 
 ## Prerequisites
 
@@ -139,7 +139,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 | Variable | Default | Description |
 |---|---|---|
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | none | The same Google client ID as the backend. When missing, the Google button is hidden. |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | none | The same Google client ID as the backend. When missing, the Google button is disabled. |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:4000/api/v1` | Base URL of the API. |
 
 `NEXT_PUBLIC_` values are written into the JavaScript at build time. With the static export, changing them requires a rebuild. The Google client ID is public by design.
@@ -229,7 +229,7 @@ Other scripts: `npm run lint` runs ESLint on the frontend. It currently reports 
 | API exits with `[env] JWT_SECRET is required` or `GOOGLE_CLIENT_ID is required` | Add the variable to `server/.env`. |
 | API exits with `failed to connect` and an SSL alert | Atlas is rejecting the connection. Add your current IP under Network Access. |
 | `/health` returns 503 `degraded` | MongoDB is not configured, not connected yet, or briefly disconnected. |
-| No Google button on the forms | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is missing from `.env.local`, or the dev server was not restarted after adding it. |
+| The Google button is disabled | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is missing from `.env.local`, or the dev server was not restarted after adding it. |
 | Google button shows but sign-in is blocked | The address you opened is not listed under Authorized JavaScript origins for the client ID. |
 
 ## Known limitations
@@ -237,7 +237,7 @@ Other scripts: `npm run lint` runs ESLint on the frontend. It currently reports 
 - **No rate limiting.** Login, register and Google endpoints can be hit repeatedly. Add a limiter before a public launch.
 - **Logout is stateless.** It clears the cookie, but a copied token stays valid until it expires (7 days).
 - **Production hosting.** The cookie is `SameSite=Lax`, so the site and the API need to be on the same site (for example `www.example.com` and `api.example.com`) for the browser to send it. Different registrable domains need a different cookie setup.
-- **No password reset or email verification.** The login page shows "Forgot password? Coming soon."
+- **No password reset or email verification.**
 - **Account linking trusts Google's verified email.** An existing email/password account is linked on the first Google login with the same email.
 
 ## Git collaboration workflow

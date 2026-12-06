@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
 import { GOOGLE_CLIENT_ID } from '../../lib/api/config';
 import { cn } from '../../lib/utils';
@@ -98,7 +98,7 @@ function drawButton(
     theme: 'outline',
     size: 'large',
     text,
-    shape: 'pill',
+    shape: 'rectangular',
     width,
     locale: 'en',
   });
@@ -106,7 +106,7 @@ function drawButton(
 }
 
 /** Google's official multicolor "G", unmodified. Decorative: the label carries the meaning. */
-function GoogleLogo() {
+export function GoogleLogo() {
   return (
     <svg
       aria-hidden="true"
@@ -152,14 +152,7 @@ interface GoogleButtonProps {
   text?: GoogleButtonText;
 }
 
-/**
- * Renders the "or" divider and a sign-in button that looks like the Log In
- * button. What the visitor sees is our own face (white pill, Google's "G", a
- * label). On top of it sits Google's real Identity Services button, drawn by
- * Google and almost fully transparent, so every click, tap and key press goes
- * to the real thing and Google still produces the credential. Renders nothing
- * at all when no client ID is configured.
- */
+// Keep the visible Google option useful when credentials are unavailable.
 export default function GoogleButton({
   onCredential,
   onError,
@@ -167,6 +160,7 @@ export default function GoogleButton({
   clientId = GOOGLE_CLIENT_ID,
   text = 'signin_with',
 }: GoogleButtonProps) {
+  const [loadFailed, setLoadFailed] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const credentialRef = useRef(onCredential);
   // Width of the button Google last drew, so a resize only redraws when it matters.
@@ -211,67 +205,80 @@ export default function GoogleButton({
     return () => observer.disconnect();
   }, [draw, clientId]);
 
-  if (!clientId) return null;
-
   const label = LABELS[text];
 
   return (
-    <div className="mt-6 flex flex-col gap-5">
-      <Script
-        id="google-identity-services"
-        src={GSI_SCRIPT_SRC}
-        strategy="afterInteractive"
-        onReady={draw}
-        onError={() => onError?.(LOAD_ERROR_MESSAGE)}
-      />
+    <div className="mb-6 flex flex-col items-center gap-4">
+      {clientId && (
+        <Script
+          id="google-identity-services"
+          src={GSI_SCRIPT_SRC}
+          strategy="afterInteractive"
+          onReady={draw}
+          onError={() => {
+            setLoadFailed(true);
+            onError?.(LOAD_ERROR_MESSAGE);
+          }}
+        />
+      )}
 
-      <div className="flex items-center gap-4 text-xs font-semibold uppercase tracking-widest text-white/40">
-        <span aria-hidden="true" className="h-px flex-1 bg-white/10" />
-        or
-        <span aria-hidden="true" className="h-px flex-1 bg-white/10" />
-      </div>
-
-      <div
-        role="group"
-        aria-label={label}
-        aria-disabled={disabled || undefined}
-        className={cn(
-          'group relative h-11 w-full rounded-full',
-          'focus-within:ring-2 focus-within:ring-[#00E5FF] focus-within:ring-offset-2 focus-within:ring-offset-[#080808]',
-          disabled ? 'cursor-not-allowed' : undefined,
-        )}
-      >
-        {/* The visible face. Same text classes and hover effect as the Log In button. */}
+      {clientId && !loadFailed ? (
         <div
-          data-google-face=""
-          aria-hidden="true"
+          role="group"
+          aria-label={label}
+          aria-disabled={disabled || undefined}
           className={cn(
-            'flex h-full w-full items-center justify-center gap-3 rounded-full bg-white px-7',
-            'text-xs font-bold uppercase tracking-widest text-black transition-all duration-300',
-            disabled ? 'opacity-60' : 'group-hover:scale-[1.02] group-active:scale-95',
+            'group relative h-11 w-full max-w-[400px] rounded-sm',
+            'focus-within:ring-2 focus-within:ring-[#00E5FF] focus-within:ring-offset-2 focus-within:ring-offset-[#080808]',
+            disabled ? 'cursor-not-allowed' : undefined,
           )}
         >
-          <GoogleLogo />
-          <span>{label}</span>
-        </div>
-
-        {/* Google's real button, on top, almost invisible. It is the click target. */}
-        <div
-          data-google-overlay=""
-          className={cn(
-            'absolute inset-0 z-10 cursor-pointer overflow-hidden rounded-full opacity-[0.01]',
-            disabled ? 'pointer-events-none' : undefined,
-          )}
-        >
+          {/* Visible face of the Google sign-in control. */}
           <div
-            ref={containerRef}
-            style={{
-              height: GOOGLE_BUTTON_HEIGHT,
-              transform: `scaleY(${FACE_HEIGHT / GOOGLE_BUTTON_HEIGHT})`,
-              transformOrigin: 'top left',
-            }}
-          />
+            data-google-face=""
+            aria-hidden="true"
+            className={cn(
+              'flex h-full w-full items-center justify-center gap-3 rounded-sm border border-white/30 bg-[#101010] px-7',
+              'text-xs font-bold uppercase tracking-widest text-white transition-colors',
+              disabled ? 'opacity-60' : 'group-hover:border-white',
+            )}
+          >
+            <GoogleLogo />
+            <span>{label}</span>
+          </div>
+
+          {/* Google's real button, on top, almost invisible. It is the click target. */}
+          <div
+            data-google-overlay=""
+            className={cn(
+              'absolute inset-0 z-10 cursor-pointer overflow-hidden rounded-sm opacity-[0.01]',
+              disabled ? 'pointer-events-none' : undefined,
+            )}
+          >
+            <div
+              ref={containerRef}
+              style={{
+                height: GOOGLE_BUTTON_HEIGHT,
+                transform: `scaleY(${FACE_HEIGHT / GOOGLE_BUTTON_HEIGHT})`,
+                transformOrigin: 'top left',
+              }}
+            />
+          </div>
         </div>
+      ) : (
+        <div className="w-full max-w-[400px]">
+          <button type="button" disabled aria-describedby="google-unavailable" className="flex h-11 w-full items-center justify-center gap-3 rounded-sm border border-white/25 bg-[#101010] px-5 text-xs font-bold uppercase tracking-widest text-white/65 disabled:cursor-not-allowed">
+            <GoogleLogo />
+            {label}
+          </button>
+          <p id="google-unavailable" className="mt-2 text-center text-xs leading-relaxed text-white/65">Google is currently unavailable. You can continue with email.</p>
+        </div>
+      )}
+
+      <div className="flex w-full items-center gap-4 text-xs font-semibold uppercase tracking-widest text-white/60">
+        <span aria-hidden="true" className="h-px flex-1 bg-white/15" />
+        or
+        <span aria-hidden="true" className="h-px flex-1 bg-white/15" />
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ export const AUTH_ENDPOINTS = {
   me: `${API_BASE_URL}/auth/me`,
 } as const;
 
+const OFFLINE_MESSAGE = 'Check your internet connection, then try again.';
 const NETWORK_MESSAGE = 'Could not reach the server. Check your connection and try again.';
 const SERVER_MESSAGE = 'Something went wrong on our side. Please try again.';
 const GENERIC_MESSAGE = 'Something went wrong. Please try again.';
@@ -30,12 +31,13 @@ type RequestOutcome =
  * The only place in the frontend that calls fetch. The session lives in an
  * httpOnly cookie, so every call sends credentials and no token is ever read here.
  */
-async function request(url: string, init: { method: 'GET' | 'POST'; body?: unknown }): Promise<RequestOutcome> {
+async function request(url: string, init: { method: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal }): Promise<RequestOutcome> {
   let response: Response;
   try {
     response = await fetch(url, {
       method: init.method,
       credentials: 'include',
+      signal: init.signal,
       headers: init.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
@@ -83,7 +85,9 @@ function userFromBody(body: unknown): AuthUser | null {
 /** Maps the server's { status: 'error', message } shape into an AuthFailure. */
 function toFailure(outcome: RequestOutcome): AuthFailure {
   if (outcome.kind === 'network') {
-    return { ok: false, code: 'NETWORK', message: NETWORK_MESSAGE };
+    return typeof navigator !== 'undefined' && navigator.onLine === false
+      ? { ok: false, code: 'OFFLINE', message: OFFLINE_MESSAGE }
+      : { ok: false, code: 'NETWORK', message: NETWORK_MESSAGE };
   }
   const code = codeForStatus(outcome.status);
   // Server errors are never shown verbatim. Everything else carries a message
@@ -114,9 +118,7 @@ export async function submitRegister(data: RegisterFormData): Promise<AuthResult
   });
   if (outcome.kind === 'response' && outcome.ok) {
     const user = userFromBody(outcome.body);
-    if (user) {
-      return { ok: true, user, message: 'Your account has been created. You can now log in.' };
-    }
+    if (user) return { ok: true, user };
     return { ok: false, code: 'UNKNOWN', message: GENERIC_MESSAGE };
   }
   return toFailure(outcome);
@@ -124,8 +126,7 @@ export async function submitRegister(data: RegisterFormData): Promise<AuthResult
 
 /**
  * Sends a Google ID token to the server, which verifies it. The browser never
- * trusts the token itself. "login" starts a session, "register" creates the
- * account and does not (same as email registration).
+ * trusts the token itself. Both modes establish a session after successful authentication.
  */
 export async function submitGoogle(credential: string, mode: GoogleAuthMode): Promise<AuthResult> {
   const outcome = await request(AUTH_ENDPOINTS.google, {
@@ -135,16 +136,14 @@ export async function submitGoogle(credential: string, mode: GoogleAuthMode): Pr
   if (outcome.kind === 'response' && outcome.ok) {
     const user = userFromBody(outcome.body);
     if (!user) return { ok: false, code: 'UNKNOWN', message: GENERIC_MESSAGE };
-    return mode === 'register'
-      ? { ok: true, user, message: 'Your account has been created. You can now log in.' }
-      : { ok: true, user };
+    return { ok: true, user };
   }
   return toFailure(outcome);
 }
 
 /** Asks the server who is logged in. A 401 means nobody is. */
 export async function getCurrentUser(): Promise<SessionResult> {
-  const outcome = await request(AUTH_ENDPOINTS.me, { method: 'GET' });
+  const outcome = await request(AUTH_ENDPOINTS.me, { method: 'GET', signal: AbortSignal.timeout(8000) });
   if (outcome.kind === 'response' && outcome.ok) {
     const user = userFromBody(outcome.body);
     if (user) return { ok: true, user };

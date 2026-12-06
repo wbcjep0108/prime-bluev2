@@ -29,6 +29,7 @@ export type AuthErrorCode =
   | 'UNAUTHORIZED'
   | 'NOT_FOUND'
   | 'CONFLICT'
+  | 'OFFLINE'
   | 'NETWORK'
   | 'SERVER'
   | 'UNKNOWN';

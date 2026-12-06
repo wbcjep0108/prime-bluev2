@@ -21,7 +21,7 @@ export default function PasswordField(props: PasswordFieldProps) {
           aria-label={visible ? `Hide ${noun}` : `Show ${noun}`}
           aria-pressed={visible}
           aria-controls={props.id}
-          className="flex h-9 w-9 items-center justify-center rounded-md text-white/60 transition-colors duration-300 hover:text-white focus-visible:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF]/60"
+          className="flex h-11 w-11 items-center justify-center rounded-sm text-white/60 transition-colors duration-300 hover:text-white focus-visible:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF]/60"
         >
           {visible ? (
             <EyeSlash size={20} aria-hidden="true" />

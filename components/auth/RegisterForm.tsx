@@ -7,7 +7,7 @@ import GoogleButton from './GoogleButton';
 import PasswordField from './PasswordField';
 import PasswordRequirements from './PasswordRequirements';
 import TextField from './TextField';
-import TransitionLink from './TransitionLink';
+import { usePageTransition } from '../TransitionProvider';
 import { submitGoogle, submitRegister } from '../../lib/auth/api';
 import type {
   AuthResult,
@@ -60,10 +60,10 @@ export default function RegisterForm({
   onSubmit = submitRegister,
   onGoogle = registerWithGoogle,
 }: RegisterFormProps) {
+  const { navigateTo } = usePageTransition();
   const [values, setValues] = useState<RegisterFormData>(INITIAL_VALUES);
   const [errors, setErrors] = useState<RegisterFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [formSuccess, setFormSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const submittingRef = useRef(false);
@@ -95,28 +95,28 @@ export default function RegisterForm({
     setErrors((prev) => ({ ...prev, [field]: validateField(field, values) }));
   };
 
-  // Shared by email and Google registration: one loading state, one error
-  // area, one success state.
   const run = async (action: () => Promise<AuthResult>) => {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
     setFormError(null);
-    setFormSuccess(null);
 
+    let redirecting = false;
     try {
       const result = await action();
       if (result.ok) {
-        // Registration does not sign the person in. Show the message and a link to log in.
-        setFormSuccess(result.message ?? 'Your account has been created. You can now log in.');
+        redirecting = true;
+        navigateTo('/account');
       } else {
         setFormError(result.message);
       }
     } catch {
       setFormError('Something went wrong. Please try again.');
     } finally {
-      submittingRef.current = false;
-      setSubmitting(false);
+      if (!redirecting) {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
     }
   };
 
@@ -133,7 +133,6 @@ export default function RegisterForm({
     const nextErrors = validateRegister(data);
     setErrors(nextErrors);
     setFormError(null);
-    setFormSuccess(null);
 
     if (hasErrors(nextErrors)) {
       const order: [keyof RegisterFormData, typeof fullNameRef][] = [
@@ -153,22 +152,16 @@ export default function RegisterForm({
   return (
     <AuthShell
       title="Create account"
-      subtitle="Join Prime. It only takes a minute."
       switchPrompt="Already have an account?"
       switchLabel="Log in"
       switchHref="/login"
     >
-      {formSuccess ? (
-        <div className="flex flex-col gap-5">
-          <FormAlert variant="success" message={formSuccess} />
-          <TransitionLink
-            href="/login"
-            className="flex w-full items-center justify-center rounded-full bg-white px-7 py-3.5 text-xs font-bold uppercase tracking-widest text-black transition-all duration-300 hover:scale-[1.02] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808]"
-          >
-            Continue to log in
-          </TransitionLink>
-        </div>
-      ) : (
+      <GoogleButton
+        disabled={submitting}
+        onCredential={(credential) => void run(() => onGoogle(credential))}
+        onError={setFormError}
+        text="signup_with"
+      />
       <form noValidate onSubmit={handleSubmit} aria-busy={submitting} className="flex flex-col gap-5">
         <FormAlert variant="error" message={formError} />
 
@@ -235,7 +228,7 @@ export default function RegisterForm({
         <button
           type="submit"
           disabled={submitting}
-          className="mt-2 flex w-full items-center justify-center gap-3 rounded-full bg-white px-7 py-3.5 text-xs font-bold uppercase tracking-widest text-black transition-all duration-300 hover:scale-[1.02] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100"
+          className="mt-2 flex min-h-12 w-full items-center justify-center gap-3 rounded-sm bg-white px-5 py-3 text-xs font-bold uppercase tracking-widest text-black transition-colors hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00E5FF] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? (
             <span
@@ -246,16 +239,6 @@ export default function RegisterForm({
           {submitting ? 'Creating account...' : 'Create account'}
         </button>
       </form>
-      )}
-
-      {formSuccess ? null : (
-        <GoogleButton
-          disabled={submitting}
-          onCredential={(credential) => void run(() => onGoogle(credential))}
-          onError={setFormError}
-          text="signup_with"
-        />
-      )}
     </AuthShell>
   );
 }

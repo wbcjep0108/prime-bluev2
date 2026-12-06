@@ -1,26 +1,27 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import AuthShell from '../auth/AuthShell';
 import FormAlert from '../auth/FormAlert';
 import TransitionLink from '../auth/TransitionLink';
 import { usePageTransition } from '../TransitionProvider';
 import { getCurrentUser, submitLogout } from '../../lib/auth/api';
-import type { AuthUser } from '../../lib/auth/types';
+import type { AuthFailure, AuthUser } from '../../lib/auth/types';
 
 type AccountState =
   | { status: 'loading' }
   | { status: 'authenticated'; user: AuthUser }
-  | { status: 'unauthenticated' }
-  | { status: 'error'; message: string };
+  | { status: 'error'; error: AuthFailure };
 
-const PRIMARY_BUTTON_CLASS =
-  'flex w-full items-center justify-center gap-3 rounded-full bg-white px-7 py-3.5 text-xs font-bold uppercase tracking-widest text-black transition-all duration-300 hover:scale-[1.02] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100';
-
-const SECONDARY_BUTTON_CLASS =
-  'flex w-full items-center justify-center rounded-full border border-white/25 px-7 py-3.5 text-xs font-bold uppercase tracking-widest text-white transition-all duration-300 hover:border-white hover:scale-[1.02] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808]';
+const ERROR_HEADINGS = {
+  OFFLINE: 'You’re offline',
+  NETWORK: 'Connection unavailable',
+  SERVER: 'Account service unavailable',
+};
 
 export default function AccountView() {
+  const router = useRouter();
   const { navigateTo } = usePageTransition();
   const [state, setState] = useState<AccountState>({ status: 'loading' });
   const [loggingOut, setLoggingOut] = useState(false);
@@ -36,17 +37,17 @@ export default function AccountView() {
       if (result.ok) {
         setState({ status: 'authenticated', user: result.user });
       } else if (result.code === 'UNAUTHORIZED') {
-        setState({ status: 'unauthenticated' });
+        router.replace('/login');
       } else {
         // The server could not be reached. That is not the same as "not logged in".
-        setState({ status: 'error', message: result.message });
+        setState({ status: 'error', error: result });
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, router]);
 
   const retry = useCallback(() => {
     setState({ status: 'loading' });
@@ -71,7 +72,7 @@ export default function AccountView() {
 
   if (state.status === 'loading') {
     return (
-      <AuthShell title="Account" subtitle="One moment.">
+      <AuthShell title="Account">
         <div role="status" className="flex items-center gap-3 text-sm text-white/70">
           <span
             aria-hidden="true"
@@ -85,61 +86,55 @@ export default function AccountView() {
 
   if (state.status === 'authenticated') {
     return (
-      <AuthShell title="Account" subtitle="You are logged in.">
+      <AuthShell title="Account" subtitle="Your profile details.">
         <div className="flex flex-col gap-6">
           <FormAlert variant="error" message={logoutError} />
 
-          <dl className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <dt className="font-bebas text-sm uppercase tracking-[0.2em] text-white/70">Name</dt>
+          <dl className="divide-y divide-white/20 border-y border-white/20">
+            <div className="grid gap-1 py-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
+              <dt className="text-xs font-semibold uppercase tracking-widest text-white/70">Name</dt>
               <dd className="break-words text-base text-white">{state.user.name}</dd>
             </div>
-            <div className="flex flex-col gap-1">
-              <dt className="font-bebas text-sm uppercase tracking-[0.2em] text-white/70">Email</dt>
-              <dd className="break-all text-base text-white">{state.user.email}</dd>
+            <div className="grid gap-1 py-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
+              <dt className="text-xs font-semibold uppercase tracking-widest text-white/70">Email</dt>
+              <dd className="break-words text-base text-white">{state.user.email}</dd>
             </div>
           </dl>
         </div>
 
-        {/* Same stacked footer as the login and register pages: prompt above, action below. */}
-        <p className="mt-8 flex flex-col items-center gap-1 text-center text-sm text-white/60">
-          <span>Done for now?</span>
+        <div className="mt-8">
           <button
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
             aria-busy={loggingOut}
-            className="hover-underline font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF]/60 disabled:cursor-not-allowed disabled:opacity-70"
+            className="min-h-11 rounded-sm border border-white/30 px-5 text-xs font-bold uppercase tracking-widest transition-colors hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00E5FF] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loggingOut ? 'Logging out...' : 'Log out'}
           </button>
-        </p>
-      </AuthShell>
-    );
-  }
-
-  if (state.status === 'unauthenticated') {
-    return (
-      <AuthShell title="Account" subtitle="You are not logged in">
-        <div className="flex flex-col gap-4">
-          <TransitionLink href="/login" className={PRIMARY_BUTTON_CLASS}>
-            Log in
-          </TransitionLink>
-          <TransitionLink href="/register" className={SECONDARY_BUTTON_CLASS}>
-            Create an account
-          </TransitionLink>
         </div>
       </AuthShell>
     );
   }
 
+  const { code, message } = state.error;
+  const title = code === 'OFFLINE' || code === 'NETWORK' || code === 'SERVER'
+    ? ERROR_HEADINGS[code]
+    : 'Account unavailable';
+
   return (
-    <AuthShell title="Account" subtitle="We could not load your account.">
+    <AuthShell title={title}>
       <div className="flex flex-col gap-5">
-        <FormAlert variant="error" message={state.message} />
-        <button type="button" onClick={retry} className={PRIMARY_BUTTON_CLASS}>
+        <FormAlert variant="error" message={message} />
+        <button type="button" onClick={retry} className="mt-2 flex min-h-12 w-full items-center justify-center gap-3 rounded-sm bg-white px-5 py-3 text-xs font-bold uppercase tracking-widest text-black transition-colors hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00E5FF] disabled:cursor-not-allowed disabled:opacity-60">
           Try again
         </button>
+        <TransitionLink
+          href="/login"
+          className="flex min-h-12 w-full items-center justify-center rounded-sm border border-white/35 px-5 py-3 text-xs font-bold uppercase tracking-widest text-white transition-colors hover:border-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00E5FF]"
+        >
+          Log in
+        </TransitionLink>
       </div>
     </AuthShell>
   );

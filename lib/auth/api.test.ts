@@ -87,7 +87,6 @@ describe('submitRegister', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.user).toEqual(USER);
-      expect(result.message).toMatch(/can now log in/i);
     }
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(AUTH_ENDPOINTS.register);
@@ -160,7 +159,7 @@ describe('submitGoogle', () => {
     expect(await submitGoogle('t', 'login')).toEqual({ ok: true, user: USER });
   });
 
-  it('register success returns the user and a message pointing to log in', async () => {
+  it('register success returns the user', async () => {
     fetchMock.mockResolvedValue(jsonResponse(201, { user: USER }));
 
     const result = await submitGoogle('t', 'register');
@@ -169,7 +168,6 @@ describe('submitGoogle', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.user).toEqual(USER);
-      expect(result.message).toMatch(/can now log in/i);
     }
   });
 

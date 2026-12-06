@@ -45,10 +45,11 @@ afterEach(() => {
 });
 
 describe('GoogleButton', () => {
-  it('renders nothing and loads no script when there is no client id', () => {
-    const { container } = render(<GoogleButton clientId="" onCredential={vi.fn()} />);
+  it('shows an unavailable Google action without loading the provider script', () => {
+    const { getByRole, getByText } = render(<GoogleButton clientId="" onCredential={vi.fn()} />);
 
-    expect(container.innerHTML).toBe('');
+    expect((getByRole('button', { name: 'Sign in with Google' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(getByText(/continue with email/i)).toBeTruthy();
     expect(scriptProps.current).toBeNull();
   });
 
@@ -60,8 +61,8 @@ describe('GoogleButton', () => {
       src: 'https://accounts.google.com/gsi/client?hl=en',
       strategy: 'afterInteractive',
     });
-    // The divider word, then the visible face label. Nothing else is rendered.
-    expect(container.textContent).toBe('orSign in with Google');
+    // The Google action comes before the email divider.
+    expect(container.textContent).toBe('Sign in with Googleor');
     expect(getByRole('group', { name: 'Sign in with Google' })).toBeTruthy();
   });
 
@@ -88,7 +89,7 @@ describe('GoogleButton', () => {
       theme: 'outline',
       size: 'large',
       text: 'signin_with',
-      shape: 'pill',
+      shape: 'rectangular',
       locale: 'en',
     });
     expect(typeof options.width).toBe('number');
@@ -106,14 +107,14 @@ describe('GoogleButton', () => {
       expect(api.renderButton.mock.calls[1][1].text).toBe('signup_with');
     });
 
-    it('always asks for the English locale, the pill shape and the large size', () => {
+    it('always asks for the English locale, the rectangular shape and the large size', () => {
       const api = installFakeGoogle();
 
       render(<GoogleButton clientId="test-id" text="signup_with" onCredential={vi.fn()} />);
 
       expect(api.renderButton.mock.calls[0][1]).toMatchObject({
         locale: 'en',
-        shape: 'pill',
+        shape: 'rectangular',
         size: 'large',
       });
     });
@@ -313,30 +314,31 @@ describe('GoogleButton', () => {
       }
     });
 
-    it('is a relative wrapper as tall as the Log In button (44px), and the face fills it', () => {
+    it('gives the Google control a 44px touch target and fills it with the face', () => {
       const { container, getByRole } = render(<GoogleButton clientId="test-id" onCredential={vi.fn()} />);
 
-      for (const token of ['group', 'relative', 'h-11', 'w-full', 'rounded-full']) {
+      for (const token of ['group', 'relative', 'h-11', 'w-full', 'rounded-sm']) {
         expect(tokens(getByRole('group')), token).toContain(token);
       }
-      for (const token of ['h-full', 'w-full', 'rounded-full']) {
+      for (const token of ['h-full', 'w-full', 'rounded-sm']) {
         expect(tokens(faceOf(container)), token).toContain(token);
       }
     });
 
-    it('gives the face the same look as the Log In button: white pill, bold uppercase black text', () => {
+    it('uses the outlined secondary action style', () => {
       const { container } = render(<GoogleButton clientId="test-id" onCredential={vi.fn()} />);
 
       for (const token of [
-        'bg-white',
-        'rounded-full',
+        'bg-[#101010]',
+        'border-white/30',
+        'rounded-sm',
         'px-7',
         'gap-3',
         'text-xs',
         'font-bold',
         'uppercase',
         'tracking-widest',
-        'text-black',
+        'text-white',
       ]) {
         expect(tokens(faceOf(container)), token).toContain(token);
       }
@@ -395,7 +397,7 @@ describe('GoogleButton', () => {
       expect(target.style.transformOrigin.split(' ').sort()).toEqual(['left', 'top']);
     });
 
-    it('copies the Log In hover effect through the group and uses a cyan focus-within ring', () => {
+    it('uses a border hover state and a cyan focus-within ring', () => {
       const { container, getByRole } = render(<GoogleButton clientId="test-id" onCredential={vi.fn()} />);
 
       for (const token of [
@@ -406,7 +408,7 @@ describe('GoogleButton', () => {
       ]) {
         expect(tokens(getByRole('group')), token).toContain(token);
       }
-      for (const token of ['transition-all', 'duration-300', 'group-hover:scale-[1.02]', 'group-active:scale-95']) {
+      for (const token of ['transition-colors', 'group-hover:border-white']) {
         expect(tokens(faceOf(container)), token).toContain(token);
       }
     });

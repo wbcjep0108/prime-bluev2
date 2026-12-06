@@ -30,7 +30,7 @@ interface LoginFormProps {
 }
 
 const INITIAL_VALUES: LoginFormData = { email: '', password: '' };
-const AFTER_LOGIN_PATH = '/';
+const AFTER_LOGIN_PATH = '/account';
 
 const loginWithGoogle: GoogleCredentialHandler = (credential) => submitGoogle(credential, 'login');
 
@@ -105,11 +105,16 @@ export default function LoginForm({ onSubmit = submitLogin, onGoogle = loginWith
   return (
     <AuthShell
       title="Log in"
-      subtitle="Welcome back. Enter your details to continue."
       switchPrompt="New to Prime?"
       switchLabel="Create an account"
       switchHref="/register"
     >
+      <GoogleButton
+        disabled={submitting}
+        onCredential={(credential) => void run(() => onGoogle(credential))}
+        onError={setFormError}
+        text="signin_with"
+      />
       <form noValidate onSubmit={handleSubmit} aria-busy={submitting} className="flex flex-col gap-5">
         <FormAlert variant="error" message={formError} />
 
@@ -140,15 +145,12 @@ export default function LoginForm({ onSubmit = submitLogin, onGoogle = loginWith
             error={errors.password}
             inputRef={passwordRef}
           />
-          <p className="text-sm text-white/40">
-            Forgot password? <span>Coming soon</span>
-          </p>
         </div>
 
         <button
           type="submit"
           disabled={submitting}
-          className="mt-2 flex w-full items-center justify-center gap-3 rounded-full bg-white px-7 py-3.5 text-xs font-bold uppercase tracking-widest text-black transition-all duration-300 hover:scale-[1.02] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E5FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:scale-100"
+          className="mt-2 flex min-h-12 w-full items-center justify-center gap-3 rounded-sm bg-white px-5 py-3 text-xs font-bold uppercase tracking-widest text-black transition-colors hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00E5FF] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? (
             <span
@@ -159,13 +161,6 @@ export default function LoginForm({ onSubmit = submitLogin, onGoogle = loginWith
           {submitting ? 'Logging in...' : 'Log in'}
         </button>
       </form>
-
-      <GoogleButton
-        disabled={submitting}
-        onCredential={(credential) => void run(() => onGoogle(credential))}
-        onError={setFormError}
-        text="signin_with"
-      />
     </AuthShell>
   );
 }

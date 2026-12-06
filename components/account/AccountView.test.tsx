@@ -4,11 +4,17 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import AccountView from './AccountView';
 import type { AuthResult, SessionResult } from '../../lib/auth/types';
 
-const { navigateTo, getCurrentUserMock, submitLogoutMock } = vi.hoisted(() => ({
+const { navigateTo, routerReplace, getCurrentUserMock, submitLogoutMock } = vi.hoisted(() => ({
   navigateTo: vi.fn(),
+  routerReplace: vi.fn(),
   getCurrentUserMock: vi.fn(),
   submitLogoutMock: vi.fn(),
 }));
+
+vi.mock('next/navigation', () => {
+  const router = { replace: routerReplace };
+  return { useRouter: () => router };
+});
 
 vi.mock('../TransitionProvider', () => ({
   usePageTransition: () => ({ navigateTo }),
@@ -24,6 +30,7 @@ vi.mock('../../lib/auth/api', () => ({
 afterEach(cleanup);
 beforeEach(() => {
   navigateTo.mockClear();
+  routerReplace.mockClear();
   getCurrentUserMock.mockReset();
   submitLogoutMock.mockReset();
 });
@@ -73,22 +80,6 @@ describe('AccountView', () => {
       expect(screen.getByText('jo@example.com')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
       expect(screen.queryByText(/not logged in/i)).toBeNull();
-    });
-
-    it('puts Log out below the details, in a stacked footer with the prompt above it', async () => {
-      render(<AccountView />);
-
-      const email = await screen.findByText('jo@example.com');
-      const logout = screen.getByRole('button', { name: 'Log out' });
-      const prompt = screen.getByText('Done for now?');
-
-      // The prompt and the action are separate lines in one centered column.
-      expect(prompt.parentElement).toBe(logout.parentElement);
-      expect(logout.parentElement?.className).toContain('flex-col');
-      expect(logout.parentElement?.className).toContain('items-center');
-      expect(prompt.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      // The footer comes after the user's details in the page.
-      expect(email.compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('logs out and goes to /login', async () => {
@@ -148,27 +139,12 @@ describe('AccountView', () => {
   describe('logged out', () => {
     beforeEach(() => getCurrentUserMock.mockResolvedValue(notLoggedIn));
 
-    it('says so, links to /login and /register, and never shows user data', async () => {
+    it('opens login directly without showing account details', async () => {
       render(<AccountView />);
 
-      expect(await screen.findByText('You are not logged in')).toBeTruthy();
-      expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/login');
-      expect(screen.getByRole('link', { name: 'Create an account' }).getAttribute('href')).toBe(
-        '/register',
-      );
-      expect(screen.queryByRole('button', { name: /log out/i })).toBeNull();
-      expect(screen.queryByText('Jo Doe')).toBeNull();
-      expect(screen.queryByText('jo@example.com')).toBeNull();
-    });
-
-    it('uses the page transition for those links', async () => {
-      render(<AccountView />);
-
-      fireEvent.click(await screen.findByRole('link', { name: 'Log in' }));
-      expect(navigateTo).toHaveBeenCalledWith('/login');
-
-      fireEvent.click(screen.getByRole('link', { name: 'Create an account' }));
-      expect(navigateTo).toHaveBeenCalledWith('/register');
+      await waitFor(() => expect(routerReplace).toHaveBeenCalledWith('/login'));
+      expect(screen.queryByText(USER.email)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
     });
   });
 
@@ -183,7 +159,8 @@ describe('AccountView', () => {
 
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toMatch(/could not reach the server/i);
-      expect(screen.queryByText(/not logged in/i)).toBeNull();
+      expect(routerReplace).not.toHaveBeenCalled();
+      expect(screen.getByRole('heading', { name: 'Connection unavailable' })).toBeTruthy();
 
       getCurrentUserMock.mockResolvedValueOnce(loggedIn);
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -192,7 +169,14 @@ describe('AccountView', () => {
       expect(getCurrentUserMock).toHaveBeenCalledTimes(2);
     });
 
-    it('treats a server error the same way', async () => {
+    it('shows an offline message without redirecting to login', async () => {
+      getCurrentUserMock.mockResolvedValue({ ok: false, code: 'OFFLINE', message: 'Check your internet connection, then try again.' } satisfies SessionResult);
+      render(<AccountView />);
+      expect(await screen.findByRole('heading', { name: 'You’re offline' })).toBeTruthy();
+      expect(routerReplace).not.toHaveBeenCalled();
+    });
+
+    it('shows a separate error when the account service responds with a server error', async () => {
       getCurrentUserMock.mockResolvedValue({
         ok: false,
         code: 'SERVER',
@@ -200,8 +184,8 @@ describe('AccountView', () => {
       } satisfies SessionResult);
       render(<AccountView />);
 
-      await screen.findByRole('alert');
-      expect(screen.queryByText(/not logged in/i)).toBeNull();
+      expect(await screen.findByRole('heading', { name: 'Account service unavailable' })).toBeTruthy();
+      expect(routerReplace).not.toHaveBeenCalled();
     });
   });
 });

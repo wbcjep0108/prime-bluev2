@@ -43,7 +43,7 @@ export const register: RequestHandler = async (req, res) => {
 
   try {
     const user = await User.create({ name, email, passwordHash });
-    // Registration does not sign the user in. The client sends them to log in.
+    setSessionCookie(res, signSessionToken(user.id));
     res.status(201).json({ user: toPublicUser(user) });
   } catch (err) {
     // The unique index decides. A pre-check would race with a concurrent signup.
@@ -143,7 +143,7 @@ async function registerWithGoogle(identity: GoogleIdentity, res: Response): Prom
       email: identity.email,
       googleId: identity.googleId,
     });
-    // Same as email registration: no cookie. The client sends them to log in.
+    setSessionCookie(res, signSessionToken(user.id));
     res.status(201).json({ user: toPublicUser(user) });
   } catch (err) {
     // A concurrent signup can slip past the check above. The unique indexes decide.

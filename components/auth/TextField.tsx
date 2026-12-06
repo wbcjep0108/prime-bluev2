@@ -32,7 +32,7 @@ export default function TextField({
     <div className="flex flex-col gap-2">
       <label
         htmlFor={id}
-        className="font-bebas text-sm uppercase tracking-[0.2em] text-white/70"
+        className="text-xs font-semibold uppercase tracking-widest text-white/80"
       >
         {label}
       </label>
@@ -44,11 +44,11 @@ export default function TextField({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedByIds || undefined}
           className={cn(
-            'w-full rounded-lg border bg-white/[0.04] px-4 py-3 text-base text-white',
-            'placeholder:text-white/30 outline-none transition-colors duration-300',
+            'w-full rounded-sm border bg-[#101010] px-4 py-3 text-base text-white',
+            'placeholder:text-white/50 outline-none transition-colors duration-300',
             'focus-visible:border-[#00E5FF] focus-visible:ring-2 focus-visible:ring-[#00E5FF]/60',
             'disabled:cursor-not-allowed disabled:opacity-60',
-            error ? 'border-red-400' : 'border-white/15',
+            error ? 'border-red-400' : 'border-white/30',
             endAdornment ? 'pr-12' : undefined,
           )}
           {...inputProps}
